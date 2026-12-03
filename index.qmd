@@ -18,9 +18,9 @@ author:
 abstract: |
     We present a reproducible pipeline for downloading, processing, and harmonising global temperature anomaly series from HadCRUT5, GISTEMP, NOAAGlobalTemp, Berkeley Earth, and ERA5. All datasets are aligned to a common 1850-1900 pre-industrial baseline to enable direct comparison. The workflow also integrates the Oceanic Niño Index (ONI) to annotate El Niño and La Niña phases in the figures, helping distinguish short-term variability from the long-term warming signal. Final outputs are exported as transparent, analysis-ready CSV files, available through the repository.
 keywords: [Global Temperature Anomalies, Pre-industrial Baseline, El Niño Southern Oscillation]
+engine: julia
 execute:
-  enabled: false
-  engine: julia
+  warning: false
 bibliography: library.bib
 ---
 
@@ -63,7 +63,7 @@ After installation, packages are loaded with `using`.
 #| message: false
 using Pkg
 Pkg.activate(pwd())
-using CSV, DataFrames, Plots
+using CSV, DataFrames, Dates, Plots
 ```
 
 ```julia
@@ -151,7 +151,7 @@ gistemp_long = longseries(longgistemp)[:]
 Tt = length(gistemp_long) - 1
 dates = collect(Date(1880, 1, 1):Month(1):Date(1880, 1, 1) + Month(Tt))
 gistemp = DataFrame(:Date=>dates, :RawTemp=>gistemp_long)
-gistemp[!, :Temp] = adjust_baseline(gistemp, :RawTemp, start_year=1880) .+ 0.038  # +0.038°C pre-1880 offset per GISS
+gistemp[!, :Temp] = adjust_baseline(gistemp, :RawTemp, start_year=1880) .- 0.038  # -0.038°C pre-1880 offset per GISS
 CSV.write(gfilename, gistemp)
 ```
 
@@ -297,11 +297,12 @@ The compiled dataset contains aligned anomalies for all five sources plus ONI, s
 
 Load the compiled dataset and visualize all five temperature series:
 
-```julia
+```{julia}
+#| fig-cap: "Global Temperature Anomalies"
 compiled_data = CSV.read("data/Compiled_Global_Temperature_Data.csv", DataFrame)
 theme(:ggplot2)
 default(fontfamily = "Computer Modern", tickfontsize = 10, legendfontsize = 10,
- titlefontsize = 12)
+ titlefontsize = 12, size = (1000, 600), dpi = 150, margin = 3Plots.mm)
 
 # Temperature series specifications: (label, column name, marker)
 series_specs = [
@@ -329,19 +330,13 @@ plot!(legend=:topleft, xticks=(compiled_data.Date[1:180:end], Dates.format.(comp
 display(p)
 ```
 
-::: {.content-visible when-format="html"}
-![Global Temperature Anomalies](data/Global_Temperature_Anomalies.png){width="100%"}
-:::
-
-::: {.content-visible unless-format="html"}
-![Global Temperature Anomalies](data/Global_Temperature_Anomalies.pdf){width="100%"}
-:::
 
 ### Zoom into Recent Trends {#sec-zoom-recent-trends}
 
 The plot shows accelerating warming and recent exceedance of the 1.5°C threshold in monthly anomalies. Zoom into the recent 30-year period to better visualize trends and ENSO variability:
 
-```julia
+```{julia}
+#| fig-cap: "Global Temperature Anomalies (Last 30 Years)"
 compiled_zoomed = compiled_data[compiled_data.Date .>= Date(1995, 1, 1), :]
 
 # 30-year plot
@@ -360,20 +355,14 @@ plot!(legend=:topleft, xticks=(compiled_zoomed.Date[1:60:end], Dates.format.(com
 display(p_zoomed)
 ```
 
-::: {.content-visible when-format="html"}
-![Global Temperature Anomalies (Last 30 Years)](data/Global_Temperature_Anomalies_Last_30_Years.png){width="100%"}
-:::
-
-::: {.content-visible unless-format="html"}
-![Global Temperature Anomalies (Last 30 Years)](data/Global_Temperature_Anomalies_Last_30_Years.pdf){width="100%"}
-:::
 
 
 ### Adding ENSO Phases {#sec-Adding-ONI}
 
 Overlay El Niño and La Niña events on the 30-year plot to distinguish ENSO variability from underlying warming. Classify ONI values into three categories: El Niño (≥+0.5°C, red shading), La Niña (≤−0.5°C, blue shading), and Neutral (between).
 
-```julia
+```{julia}
+#| fig-cap: "Global Temperature Anomalies with ENSO Phases"
 # Classify ONI into El Niño, La Niña, and Neutral phases
 ONI_Anom = compiled_zoomed.ONI_Anomaly[.!ismissing.(compiled_zoomed.ONI_Anomaly)]
 indicator = zeros(Int, length(ONI_Anom))
@@ -386,7 +375,7 @@ for i in 1:length(ONI_Anom)
 end
 
 # Add shaded regions for ENSO phases to the zoomed plot
-p_oni = copy(p_zoomed)
+p_oni = deepcopy(p_zoomed)
 i = 1
 while i <= length(indicator)
     if indicator[i] in (-1, 1)
@@ -407,13 +396,6 @@ display(p_oni)
 ```
 
 
-::: {.content-visible when-format="html"}
-![Global Temperature Anomalies with ENSO Phases](data/Global_Temperature_Anomalies_Last_30_Years_ONI.png){width="100%"}
-:::
-
-::: {.content-visible unless-format="html"}
-![Global Temperature Anomalies with ENSO Phases](data/Global_Temperature_Anomalies_Last_30_Years_ONI.pdf){width="100%"}
-:::
 
 
 
