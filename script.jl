@@ -86,7 +86,7 @@ fechas = collect(start:Month(1):fin); # Create a Date array;
 gistemp = DataFrame(:Date=>fechas, :RawTemp=>gistemp);
 
 oldbase = mean(gistemp[(gistemp.Date .>= Date(1880, 1, 1)) .& (gistemp.Date .< Date(1900, 1, 1)), :RawTemp]);
-gistemp[!, :Temp] = gistemp[!, :RawTemp] .- oldbase .+ 0.038 # Adjust for pre-1880 data;
+gistemp[!, :Temp] = gistemp[!, :RawTemp] .- oldbase .- 0.038 # Adjust for pre-1880 data;
 
 CSV.write(gfilename, gistemp);
 
